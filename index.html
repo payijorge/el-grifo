@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#090d11">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>El Grifo</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="iconos/icono-192.png">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <button id="btc" data-h="btc" aria-label="Precio de Bitcoin. Tocar para cambiar entre euros y dólares" hidden></button>
+  <main id="vista" tabindex="-1"></main>
+  <nav id="menu" aria-label="Secciones"></nav>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <dialog id="dialogo"></dialog>
+  <input id="archivo" type="file" accept=".csv,.json,text/csv,application/json,text/comma-separated-values" multiple hidden>
+  <noscript>Esta app necesita JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

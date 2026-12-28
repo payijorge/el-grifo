@@ -1,0 +1,212 @@
+/**
+ * Motor de El Grifo. Se pega en una hoja de cálculo de Google: Extensiones, Apps Script.
+ * Trae precios, su historia, noticias y dividendos anunciados para la app.
+ * Solo contesta a quien tenga la clave que la app crea al conectarse. No lleva ningún dato personal.
+ * @OnlyCurrentDoc
+ */
+var VERSION = 2;
+var CLAVES = { MASSIVE: /^[\w-]{16,64}$/ };
+
+function doGet() {
+  return ContentService.createTextOutput('El motor de El Grifo funciona. Copia la dirección de esta página y pégala en la app.');
+}
+
+function doPost(ev) {
+  var r;
+  try { r = atender(JSON.parse(ev.postData.contents)); } catch (err) { r = { error: String((err && err.message) || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function atender(p) {
+  var props = PropertiesService.getScriptProperties(), clave = props.getProperty('CLAVE');
+  if (p.que === 'emparejar') {
+    if (!/^[\w-]{24,80}$/.test(p.clave || '')) return { error: 'La clave no vale.' };
+    if (clave && clave !== p.clave) return { error: 'Este motor ya está conectado a otra app.', codigo: 'ocupado' };
+    props.setProperty('CLAVE', p.clave);
+    return estado(props);
+  }
+  if (!clave || clave !== p.clave) return { error: 'La app no está conectada a este motor.', codigo: 'clave' };
+  if (p.que === 'estado') return estado(props);
+  if (p.que === 'guardar') return guardar(props, p.claves || {});
+  if (p.que === 'precios') return precios(p.siglas || []);
+  if (p.que === 'noticias') return noticias(p.consultas || []);
+  if (p.que === 'historia') return historia(p.sigla, p.desde);
+  if (p.que === 'dividendos') return dividendos(props, p);
+  if (p.que === 'buscar') return buscar(props, p);
+  if (p.que === 'paginas') return paginas(p.lista || []);
+  return { error: 'Este motor es antiguo y no sabe hacer eso.', codigo: 'antiguo' };
+}
+
+function estado(props) {
+  var r = { version: VERSION };
+  Object.keys(CLAVES).forEach(function (k) { r[k] = !!props.getProperty(k); });
+  return r;
+}
+
+function guardar(props, claves) {
+  Object.keys(claves).forEach(function (k) {
+    if (!CLAVES[k]) return;
+    var v = String(claves[k]).trim();
+    if (!v) props.deleteProperty(k);
+    else if (CLAVES[k].test(v)) props.setProperty(k, v);
+    else throw new Error('Ese dato no tiene la forma correcta. Cópialo otra vez.');
+  });
+  return estado(props);
+}
+
+/* Precios de Google Finance, con hasta 20 minutos de retraso. */
+function precios(pedidas) {
+  var siglas = pedidas.filter(function (s) { return /^[A-Z]{2,14}:[\w.-]{1,14}$/.test(s); }).slice(0, 200);
+  if (!siglas.length) return { datos: {} };
+  var memoria = CacheService.getScriptCache(), k = 'precios' + huella(siglas.join()), guardado = memoria.get(k);
+  if (guardado) return JSON.parse(guardado);
+  var turno = LockService.getScriptLock();
+  turno.waitLock(25000);
+  try {
+    guardado = memoria.get(k);
+    if (guardado) return JSON.parse(guardado);
+    var libro = SpreadsheetApp.getActiveSpreadsheet(), hoja = libro.getSheetByName('precios') || libro.insertSheet('precios'), n = siglas.length;
+    var actuales = hoja.getRange(2, 1, n + 1, 1).getValues().map(function (f) { return String(f[0]); });
+    if (actuales.join() !== siglas.concat('').join()) {
+      libro.setSpreadsheetLocale('en_US');
+      hoja.clear();
+      hoja.getRange(2, 1, n, 1).setNumberFormat('@').setValues(siglas.map(function (s) { return [s]; }));
+      hoja.getRange(2, 5, n, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+      hoja.getRange(2, 2, n, 4).setFormulas(siglas.map(function (s, i) {
+        return s.indexOf('CURRENCY:') === 0
+          ? ['=IF($H$1>0,GOOGLEFINANCE($A' + (i + 2) + '))', '', '', '']
+          : ['price', 'currency', 'closeyest', 'tradetime'].map(function (d) { return '=IF($H$1>0,GOOGLEFINANCE($A' + (i + 2) + ',"' + d + '"))'; });
+      }));
+    }
+    hoja.getRange('H1').setValue(Date.now()); // Obliga a Google a volver a calcular.
+    var filas;
+    for (var v = 0; v < 8; v++) {
+      SpreadsheetApp.flush();
+      filas = hoja.getRange(2, 2, n, 4);
+      if (!filas.getDisplayValues().some(function (f) { return /loading|cargando/i.test(f[0]); })) break;
+      Utilities.sleep(1000);
+    }
+    var crudo = filas.getValues(), visto = filas.getDisplayValues(), datos = {};
+    siglas.forEach(function (s, i) {
+      if (typeof crudo[i][0] !== 'number' || !(crudo[i][0] > 0)) return;
+      datos[s] = [crudo[i][0], /^[A-Z]{3}$/i.test(crudo[i][1]) ? crudo[i][1] : '', typeof crudo[i][2] === 'number' ? crudo[i][2] : null, /^\d{4}-/.test(visto[i][3]) ? visto[i][3] : ''];
+    });
+    var r = { hora: Date.now(), datos: datos };
+    memoria.put(k, JSON.stringify(r), 40);
+    return r;
+  } finally { turno.releaseLock(); }
+}
+
+/* Cierres de cada día de una empresa, para su gráfica. */
+function historia(sigla, desde) {
+  if (!/^[A-Z]{2,14}:[\w.-]{1,14}$/.test(sigla || '') || !/^\d{4}-\d\d-\d\d$/.test(desde || '')) return { error: 'Esa sigla no vale.' };
+  var memoria = CacheService.getScriptCache(), k = 'h' + huella(sigla + desde), g = memoria.get(k);
+  if (g) return JSON.parse(g);
+  var turno = LockService.getScriptLock();
+  turno.waitLock(25000);
+  try {
+    var libro = SpreadsheetApp.getActiveSpreadsheet(), hoja = libro.getSheetByName('historia') || libro.insertSheet('historia'), f = desde.split('-').map(Number);
+    libro.setSpreadsheetLocale('en_US');
+    hoja.clear();
+    hoja.getRange(1, 1).setFormula('=GOOGLEFINANCE("' + sigla + '","close",DATE(' + f.join(',') + '),TODAY(),"DAILY")');
+    hoja.getRange(2, 1, 2000, 1).setNumberFormat('yyyy-mm-dd');
+    var dias = [];
+    for (var v = 0; v < 10; v++) {
+      SpreadsheetApp.flush();
+      var filas = hoja.getRange(2, 1, 2000, 2), visto = filas.getDisplayValues(), crudo = filas.getValues();
+      dias = [];
+      for (var i = 0; i < visto.length && /^\d{4}-/.test(visto[i][0]); i++) if (crudo[i][1] > 0) dias.push([visto[i][0].slice(0, 10), crudo[i][1]]);
+      if (dias.length) break;
+      Utilities.sleep(800);
+    }
+    var r = { dias: dias };
+    if (dias.length) memoria.put(k, JSON.stringify(r), 21600);
+    return r;
+  } finally { turno.releaseLock(); }
+}
+
+/* Titulares de Google Noticias para uso personal. */
+function noticias(consultas) {
+  var memoria = CacheService.getScriptCache(), r = {}, faltan = [];
+  consultas.slice(0, 120).forEach(function (c) {
+    var k = 'n' + huella(c.q + c.en), g = memoria.get(k);
+    if (g) r[c.id] = (r[c.id] || []).concat(JSON.parse(g)); else faltan.push({ c: c, k: k });
+  });
+  for (var i = 0; i < faltan.length; i += 20) {
+    var tanda = faltan.slice(i, i + 20);
+    UrlFetchApp.fetchAll(tanda.map(function (f) {
+      return { url: 'https://news.google.com/rss/search?q=' + encodeURIComponent(f.c.q) + (f.c.en ? '&hl=en-US&gl=US&ceid=US:en' : '&hl=es&gl=ES&ceid=ES:es'), muteHttpExceptions: true };
+    })).forEach(function (resp, j) {
+      if (resp.getResponseCode() !== 200) return;
+      var lista = titulares(resp.getContentText()), f = tanda[j];
+      memoria.put(f.k, JSON.stringify(lista), 1500);
+      r[f.c.id] = (r[f.c.id] || []).concat(lista);
+    });
+  }
+  return { noticias: r };
+}
+
+function titulares(xml) {
+  var de = function (t, e) { var m = new RegExp('<' + e + '[^>]*>([\\s\\S]*?)</' + e + '>').exec(t); return m ? limpiar(m[1]) : ''; };
+  return (xml.match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 12).map(function (t) {
+    var medio = de(t, 'source'), titulo = de(t, 'title');
+    if (medio && titulo.slice(-medio.length - 3) === ' - ' + medio) titulo = titulo.slice(0, -medio.length - 3);
+    return { t: titulo, l: de(t, 'link'), m: medio, f: Date.parse(de(t, 'pubDate')) || 0 };
+  });
+}
+
+function limpiar(s) {
+  return s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(n); })
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+}
+
+/* Dividendos anunciados por las empresas (Massive). Las de fuera, con la sigla que tienen en EE. UU. */
+function massive(props, ruta) {
+  return UrlFetchApp.fetch('https://api.massive.com/' + ruta, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + props.getProperty('MASSIVE') } });
+}
+function dividendos(props, p) {
+  var r = { fallos: [] }, siglas = (p.eeuu || []).filter(function (s) { return /^[\w.-]{1,14}$/.test(s); }), desde = /^\d{4}-\d\d-\d\d$/.test(p.desde) ? p.desde : '2026-01-01';
+  if (!props.getProperty('MASSIVE') || !siglas.length) return r;
+  var resp = massive(props, 'stocks/v1/dividends?ticker.any_of=' + siglas.join(',') + '&ex_dividend_date.gte=' + desde + '&limit=1000');
+  if (resp.getResponseCode() === 200) r.eeuu = JSON.parse(resp.getContentText()).results || [];
+  else r.fallos.push('Massive ha contestado ' + resp.getResponseCode() + '.');
+  return r;
+}
+
+/* Con qué sigla cotiza en EE. UU. una empresa de fuera: primero por su código y, si no sale, por su nombre. */
+function buscar(props, p) {
+  if (!props.getProperty('MASSIVE')) return { codigo: [], nombre: [] };
+  var pide = function (q) {
+    var resp = massive(props, 'v3/reference/tickers?active=true&limit=50&' + q);
+    if (resp.getResponseCode() !== 200) throw new Error('Massive ha contestado ' + resp.getResponseCode() + '.');
+    return (JSON.parse(resp.getContentText()).results || []).map(function (t) { return { ticker: t.ticker, name: t.name, type: t.type }; });
+  };
+  // El código internacional de las Caimán, Bermudas o EE. UU. lleva dentro el que se usa allí.
+  var r = { codigo: [], nombre: [] }, m = /^(?:KY|BM|VG|US|CA)(\w{9})\d$/.exec(p.isin || '');
+  if (m) r.codigo = pide('cusip=' + m[1]);
+  if (!r.codigo.length && p.nombre) r.nombre = pide('market=otc&search=' + encodeURIComponent(String(p.nombre).slice(0, 60)));
+  return r;
+}
+
+/* La página donde una empresa publica sus dividendos, en texto y fila a fila. La app busca ahí fechas e importes. */
+function paginas(lista) {
+  var memoria = CacheService.getScriptCache(), r = { paginas: {}, fallos: [] };
+  lista.slice(0, 12).forEach(function (x) {
+    if (!/^https:\/\/[\w.-]+\.[a-z]{2,}\//i.test(x.url || '')) return;
+    var k = 'w' + huella(x.url), g = memoria.get(k);
+    if (g) { r.paginas[x.id] = g; return; }
+    try {
+      var resp = UrlFetchApp.fetch(x.url, { muteHttpExceptions: true });
+      if (resp.getResponseCode() !== 200) throw new Error(resp.getResponseCode());
+      var t = resp.getContentText().replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/\s+/g, ' ').replace(/<\/(tr|p|li|div|h\d)>|<br[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ');
+      t = limpiar(t).split('\n').filter(function (f) { return /\d{1,2}[-\/.]\d{1,2}[-\/.]20\d\d/.test(f); }).join('\n').replace(/ +/g, ' ').slice(0, 20000);
+      r.paginas[x.id] = t;
+      if (t) memoria.put(k, t, 21600);
+    } catch (err) { r.fallos.push('No se pudo leer ' + x.url.split('/')[2] + '.'); }
+  });
+  return r;
+}
+
+function huella(s) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8));
+}
