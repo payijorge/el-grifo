@@ -165,6 +165,6 @@ export function hoja(e, r, pais = (p) => p) {
   pon('COMPRAS', 'Empresa', 'ISIN', 'Acciones', 'Precio', 'Moneda', 'Comisión', 'Cambio oficial (moneda por euro)', 'Total en euros'); for (const o of compras) { const k = oficial(e, o.moneda, o.fecha); pon(f(o.fecha), nom(o.empresa), isin(o.empresa), n(o.cant, 4), n(o.precio, 4), o.moneda, n(o.comision || 0), k ? n(1 / k, 4) : '', k ? n((o.cant * o.precio + (o.comision || 0)) * k) : ''); }
   if (r.intereses.length) { hueco(); pon('INTERESES', 'Concepto', 'Moneda', 'Importe', 'Euros'); for (const x of r.intereses) pon(f(x.fecha), t(x.concepto), x.moneda, n(x.importe), n(x.euros)); }
   if (r.divisas.length) { hueco(); pon('CAMBIOS DE MONEDA (sin calcular ganancia)', 'Par', 'Cantidad', 'Precio'); for (const x of r.divisas) pon(f(x.fecha), t(x.par), n(x.cant), n(x.precio, 5)); }
-  if (r.cierre) { hueco(); pon(`ACCIONES EL ${f(r.cierre.fecha)}`, 'ISIN', 'Acciones', 'Precio', 'Moneda', 'Valor en euros'); for (const p of r.cierre.lista) pon(nom(p.empresa), isin(p.empresa), n(p.cant, 4), n(p.precio, 4), p.moneda, n(p.valor)); pon('Total', '', '', '', '', n(r.valorCierre)); }
+  if (r.cierre) { hueco(); pon(`ACCIONES EL ${f(r.cierre.fecha)}`, 'ISIN', 'Acciones', 'Precio', 'Moneda', 'Valor en euros'); for (const p of [...r.cierre.lista].sort(L.porNombre(e, (x) => x.empresa))) pon(nom(p.empresa), isin(p.empresa), n(p.cant, 4), n(p.precio, 4), p.moneda, n(p.valor)); pon('Total', '', '', '', '', n(r.valorCierre)); }
   return `\uFEFF${l.join('\r\n')}`;
 }

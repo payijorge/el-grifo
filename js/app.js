@@ -108,7 +108,7 @@ function contar(mover) {
     c.cuadro = requestAnimationFrame(paso);
   }
 }
-addEventListener('hashchange', () => { navegado = true; if (dialogo.open) dialogo.close(); if (partes()[0] !== 'dividendos') ui.mes = null; pintar(); });
+addEventListener('hashchange', () => { navegado = true; if (dialogo.open) dialogo.close(); if (partes()[0] !== 'dividendos') ui.mes = null; if (!['cartera', 'empresa'].includes(partes()[0])) ui.orden = null; pintar(); });
 addEventListener('scroll', () => { const [r, i] = partes(); if (anterior?.ruta === r) alturas.set(`${r}/${i ?? ''}`, scrollY); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(tic); directo.parar(); if (pendiente) guardar(); } else { asentar(); if (!ocupado()) pintar(); pintarBTC(); enchufar(); bitcoin(); divisas(); latido(); } });
 addEventListener('online', () => { enchufar(); latido(); });
@@ -470,11 +470,11 @@ const HACER = {
   ocultar: () => { e.ajustes.oculto = !e.ajustes.oculto; cambio(); },
   periodo: (v) => { ui.mes = null; cambiarPor(`dividendos/${v}`); },
   mes: (v) => { ui.mes = ui.mes === v ? null : v || null; pintar(); },
-  orden: (v) => { e.ajustes.orden = v; cambio(); },
+  orden: (v) => { ui.orden = v; pintar(); },
   rango: (v) => { ui.rango = v; pintar(); },
   noticias: (v) => { ui.noticias = v; pintar(); },
   btc() { e.ajustes.btc = e.ajustes.btc === 'EUR' ? 'USD' : 'EUR'; miradoBTC = 0; guardar(); pintarBTC(); enchufar(); bitcoin(); if (!claveDirecto) latido(); },
-  verhoy: () => { e.ajustes.orden = 'hoy'; guardar(); location.hash = '#/cartera'; },
+  verhoy: () => { ui.orden = 'hoy'; location.hash = '#/cartera'; },
   visto: () => { e.novedades = []; cambio(); },
   refrescar: () => { avisar('Actualizando…', 1500); latido(true); },
   rangof: (v) => { ui.rangoF = v; pintar(); },

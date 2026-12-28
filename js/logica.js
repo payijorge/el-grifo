@@ -24,7 +24,7 @@ export const estadoInicial = () => ({
   vivo: null, oficiales: {}, noticias: null, novedades: [], historia: [], mirado: {},
   // Para Hacienda: cambio oficial de cada día usado, acciones gratis o splits, intereses, cambios de moneda y la foto de fin de año.
   bce: {}, eventos: [], intereses: [], divisas: [], descartados: [], cierres: {},
-  ajustes: { neto: true, oculto: false, meta: null, orden: 'valor', btc: 'USD', fuera: [] }, copia: null, btc: null,
+  ajustes: { neto: true, oculto: false, meta: null, btc: 'USD', fuera: [] }, copia: null, btc: null,
 });
 export function sanear(x) {
   const e = estadoInicial();
@@ -93,6 +93,9 @@ export const cambio = (e, moneda) => {
 // El cambio oficial del Banco Central Europeo de ese día si ya se guardó; si no, el de hoy.
 export const cambioEn = (e, moneda, fecha) => { const x = moneda !== e.base && e.base === 'EUR' && e.bce[`${moneda}|${fecha}`]; return x ? 1 / x[0] : cambio(e, moneda); };
 export const deMano = (id) => id.startsWith('mano-');
+// De la A a la Z, con los números delante y sin que importen mayúsculas ni tildes.
+export const alfabetico = (a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+export const porNombre = (e, id = (x) => x) => (a, b) => alfabetico(empresa(e, id(a)).nombre, empresa(e, id(b)).nombre);
 export const empresa = (e, id) => { const x = e.empresas[id]; return x && { ...x, nombre: e.nombres[id] || x.nombre }; };
 
 export function cartera(e) {
