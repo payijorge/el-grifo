@@ -458,6 +458,47 @@ document.addEventListener('pointerdown', recorrer);
 document.addEventListener('pointermove', recorrer);
 for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { ui.arrastra = false; });
 
+/* ---------- Pasar de mes con el dedo ---------- */
+let gesto = null;
+const cadaMes = (v) => vista.querySelector(`[data-h="cal"][data-v="${v}"]`);
+document.addEventListener('pointerdown', (ev) => {
+  const caja = ev.pointerType !== 'mouse' && ev.isPrimary && ev.target.closest?.('.desliza');
+  gesto = caja ? { caja, id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, dx: 0, va: false } : null;
+});
+document.addEventListener('pointermove', (ev) => {
+  if (!gesto || ev.pointerId !== gesto.id) return;
+  const dx = ev.clientX - gesto.x, dy = ev.clientY - gesto.y;
+  if (!gesto.va) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { gesto = null; return; } // Está bajando por la página.
+    if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    gesto.va = true;
+  }
+  ui.arrastra = true;
+  gesto.dx = dx;
+  // Si no hay más meses por ese lado, el calendario se resiste.
+  const tope = cadaMes(dx < 0 ? 1 : -1)?.disabled;
+  gesto.caja.style.transform = `translateX(${tope ? dx * 0.18 : dx}px)`;
+  gesto.caja.style.opacity = tope ? 1 : Math.max(0.35, 1 - Math.abs(dx) / 420);
+});
+function soltarGesto(ev) {
+  const g = gesto;
+  if (!g || ev.pointerId !== g.id) return;
+  gesto = null;
+  if (!g.va) return;
+  ui.arrastra = false;
+  // El toque que acaba un deslizamiento no abre la empresa que quede debajo del dedo.
+  const tragar = (c) => { c.preventDefault(); c.stopPropagation(); };
+  document.addEventListener('click', tragar, { capture: true, once: true });
+  setTimeout(() => document.removeEventListener('click', tragar, true), 350);
+  const v = g.dx < 0 ? 1 : -1, rapido = Math.abs(g.dx) / Math.max(1, ev.timeStamp - g.t) > 0.45, pasa = ev.type === 'pointerup' && (Math.abs(g.dx) > 70 || (rapido && Math.abs(g.dx) > 28)) && cadaMes(v) && !cadaMes(v).disabled;
+  const desde = g.caja.style.transform, op = g.caja.style.opacity;
+  g.caja.style.transform = g.caja.style.opacity = '';
+  if (pasa) HACER.cal(v);
+  if (quieto.matches) return;
+  g.caja.animate(pasa ? [{ transform: `translateX(${v * 60}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }] : [{ transform: desde, opacity: op }, { transform: 'none', opacity: 1 }], { duration: pasa ? 240 : 180, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, soltarGesto);
+
 /* ---------- Botones ---------- */
 // Acciones un día concreto, dejando ver si saldría en negativo.
 const neto = (x, id, f) => L.cantidadEn({ ...x, manuales: [] }, id, f) + x.manuales.reduce((t, m) => t + (m.empresa === id && m.fecha <= f ? m.cant : 0), 0);
