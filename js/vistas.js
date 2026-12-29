@@ -29,7 +29,7 @@ export function herramientas(e) {
   const cifra = (n, clave) => (tapa ? `<span class="cifra">••••<small>${s}</small></span>` : `<span class="cifra"${clave ? ` data-k="${esc(clave)}" data-n="${n}"` : ''}>${dentro(n)}</span>`);
   return { eur, corto, mas, cifra, dentro };
 }
-const pct = (n) => PC.format(n), signo = (n) => (n >= 0 ? 'sube' : 'baja'), pcMas = (n) => `${n >= 0 ? '+' : '−'}${PC.format(Math.abs(n))}`;
+const pct = (n) => PC.format(n), signo = (n) => (n >= 0 ? 'sube' : 'baja'), pcMas = (n) => `${n >= 0 ? '▲' : '▼'} ${PC.format(Math.abs(n))}`;
 export const mon = (n, m) => `${NL.format(n)} ${SIGNO[m] ?? m}`;
 // Precio de una acción: con dos decimales basta, salvo en las que valen poco.
 const N3 = nf({ minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -189,7 +189,7 @@ export function ajustes(e, hoy, vivo) {
   <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">${e.copia ? `Última copia: ${fecha(e.copia, true)}.` : 'Todavía no has guardado ninguna.'} Tus datos están solo en este móvil.</p><button class="boton" data-h="guardarcopia">Guardar una copia</button><button class="boton" data-h="cargar">Recuperar una copia</button>${vivo.conectado ? '<button class="boton" data-h="paramovil">Pasar todo a mi móvil</button>' : ''}</section>
   <section class="tarjeta"><h2>Importes</h2><button class="opcion" data-h="neto" role="switch" aria-checked="${e.ajustes.neto}"><span class="crece"><b>Ver dividendos limpios</b><small>Con la retención ya quitada. No incluye lo que pagues luego en la Renta.</small></span><i></i></button><button class="opcion" data-h="ocultar" role="switch" aria-checked="${e.ajustes.oculto}"><span class="crece"><b>Ocultar importes</b><small>Para abrir la app delante de gente.</small></span><i></i></button></section>
   ${otras.length ? `<section class="tarjeta"><h2>Cambio de divisas</h2><ul class="lista">${otras.map(([m]) => `<li class="fila baja-f"><span class="crece">1 ${esc(m)}</span><b>${mon(Math.round(L.cambio(e, m) * 1e4) / 1e4, e.base)}</b></li>`).join('')}</ul><p class="nota">${e.vivo?.cambios && Object.keys(e.vivo.cambios).length ? 'De Google Finance, en vivo.' : e.cambiosHoy && e.cambiosHoy.fecha > (e.hasta ?? '') ? `Banco Central Europeo, ${fecha(e.cambiosHoy.fecha, true)}.` : 'Los de tu informe.'} Se actualiza solo cuando hay internet.</p></section>` : ''}
-  <p class="nota centro">El Grifo, versión 10</p><button class="texto peligro" data-h="borrartodo">Borrar todos los datos</button>`;
+  <p class="nota centro">El Grifo, versión 11</p><button class="texto peligro" data-h="borrartodo">Borrar todos los datos</button>`;
 }
 
 /* ---------- Noticias ---------- */
@@ -222,7 +222,7 @@ export function hacienda(e, anio, hoy) {
   const h = herramientas(e), r = H.resumen(e, anio, hoy), q = r.faltan, linea = (a, b, nota = '') => `<li class="fila baja-f"><span class="crece">${a}${nota ? `<small>${nota}</small>` : ''}</span><b>${b}</b></li>`;
   const avisos = [
     q.desde && `Tienes informes hasta el ${fecha(L.sumarDias(q.desde, -1), true)}. ${anio === hoy.slice(0, 4) ? 'Desde ahí, solo lo que está apuntado en la app.' : `Carga el informe de ${anio} para que esté completo.`}`,
-    q.calculados && `${plural(q.calculados, 'dividendo está calculado', 'dividendos están calculados')} por la app. Se corrigen al cargar un informe.`,
+    q.calculados && `${plural(q.calculados, 'dividendo está calculado', 'dividendos están calculados')} por la app. Al cargar un informe sale el dato exacto.`,
     q.cambios && `${q.cambios === 1 ? 'Falta 1 cambio oficial' : `Faltan ${q.cambios} cambios oficiales`}. Llegan solos con internet; el del día sale por la tarde.`,
     q.ventas && `En ${plural(q.ventas, 'venta', 'ventas')} no se sabe cuándo compraste. Carga los informes de años anteriores.`,
     q.broker && `En ${plural(q.broker, 'venta', 'ventas')} el coste es el que dice tu bróker. Con los informes de años anteriores lo calculo compra a compra.`,
