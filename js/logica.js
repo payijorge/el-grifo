@@ -93,9 +93,12 @@ export const cambio = (e, moneda) => {
 // El cambio oficial del Banco Central Europeo de ese día si ya se guardó; si no, el de hoy.
 export const cambioEn = (e, moneda, fecha) => { const x = moneda !== e.base && e.base === 'EUR' && e.bce[`${moneda}|${fecha}`]; return x ? 1 / x[0] : cambio(e, moneda); };
 export const deMano = (id) => id.startsWith('mano-');
-// De la A a la Z, con los números delante y sin que importen mayúsculas ni tildes.
+// De la A a la Z, sin que importen mayúsculas ni tildes.
 export const alfabetico = (a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
-export const porNombre = (e, id = (x) => x) => (a, b) => alfabetico(empresa(e, id(a)).nombre, empresa(e, id(b)).nombre);
+// Primero las que tienen un número por sigla, como las de Hong Kong; dentro de cada grupo, por nombre.
+const conNumero = (x) => /^\d/.test(x.simbolo);
+export const ordenEmpresas = (a, b) => conNumero(b) - conNumero(a) || alfabetico(a.nombre, b.nombre);
+export const porNombre = (e, id = (x) => x) => (a, b) => ordenEmpresas(empresa(e, id(a)), empresa(e, id(b)));
 export const empresa = (e, id) => { const x = e.empresas[id]; return x && { ...x, nombre: e.nombres[id] || x.nombre }; };
 
 export function cartera(e) {

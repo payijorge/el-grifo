@@ -140,8 +140,8 @@ export function calendario(e, ui, hoy) {
 }
 
 /* ---------- Cartera ---------- */
-// Siempre se abre de la A a la Z; los demás órdenes valen mientras se mira.
-const ORDEN = { nombre: ['A-Z', (a, b) => L.alfabetico(a.x.nombre, b.x.nombre)], valor: ['Valor', (a, b) => b.valor - a.valor], hoy: ['Hoy', (a, b) => (b.diaPct ?? -9) - (a.diaPct ?? -9)], dividendo: ['Dividendo', (a, b) => b.doce - a.doce], renta: ['Rentabilidad', (a, b) => b.renta - a.renta], gana: ['Ganancia', (a, b) => b.ganaPct - a.ganaPct] };
+// Siempre se abre con las de número delante y luego de la A a la Z; los demás órdenes valen mientras se mira.
+const ORDEN = { nombre: ['A-Z', (a, b) => L.ordenEmpresas(a.x, b.x)], valor: ['Valor', (a, b) => b.valor - a.valor], hoy: ['Hoy', (a, b) => (b.diaPct ?? -9) - (a.diaPct ?? -9)], dividendo: ['Dividendo', (a, b) => b.doce - a.doce], renta: ['Rentabilidad', (a, b) => b.renta - a.renta], gana: ['Ganancia', (a, b) => b.ganaPct - a.ganaPct] };
 export function cartera(e, ui, hoy, vivo) {
   const h = herramientas(e), cart = L.cartera(e), doce = L.enPeriodo(L.pagos(e, hoy), 'doce', hoy), por = new Map(L.porEmpresa(e, doce).map((r) => [r.empresa, r.total])), valor = cart.reduce((t, p) => t + p.valor, 0), gana = cart.reduce((t, p) => t + p.gana, 0);
   for (const p of cart) { p.x = L.empresa(e, p.id); p.doce = por.get(p.id) ?? 0; p.renta = p.valor ? p.doce / p.valor : 0; }
@@ -189,7 +189,7 @@ export function ajustes(e, hoy, vivo) {
   <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">${e.copia ? `Última copia: ${fecha(e.copia, true)}.` : 'Todavía no has guardado ninguna.'} Tus datos están solo en este móvil.</p><button class="boton" data-h="guardarcopia">Guardar una copia</button><button class="boton" data-h="cargar">Recuperar una copia</button>${vivo.conectado ? '<button class="boton" data-h="paramovil">Pasar todo a mi móvil</button>' : ''}</section>
   <section class="tarjeta"><h2>Importes</h2><button class="opcion" data-h="neto" role="switch" aria-checked="${e.ajustes.neto}"><span class="crece"><b>Ver dividendos limpios</b><small>Con la retención ya quitada. No incluye lo que pagues luego en la Renta.</small></span><i></i></button><button class="opcion" data-h="ocultar" role="switch" aria-checked="${e.ajustes.oculto}"><span class="crece"><b>Ocultar importes</b><small>Para abrir la app delante de gente.</small></span><i></i></button></section>
   ${otras.length ? `<section class="tarjeta"><h2>Cambio de divisas</h2><ul class="lista">${otras.map(([m]) => `<li class="fila baja-f"><span class="crece">1 ${esc(m)}</span><b>${mon(Math.round(L.cambio(e, m) * 1e4) / 1e4, e.base)}</b></li>`).join('')}</ul><p class="nota">${e.vivo?.cambios && Object.keys(e.vivo.cambios).length ? 'De Google Finance, en vivo.' : e.cambiosHoy && e.cambiosHoy.fecha > (e.hasta ?? '') ? `Banco Central Europeo, ${fecha(e.cambiosHoy.fecha, true)}.` : 'Los de tu informe.'} Se actualiza solo cuando hay internet.</p></section>` : ''}
-  <p class="nota centro">El Grifo, versión 8</p><button class="texto peligro" data-h="borrartodo">Borrar todos los datos</button>`;
+  <p class="nota centro">El Grifo, versión 9</p><button class="texto peligro" data-h="borrartodo">Borrar todos los datos</button>`;
 }
 
 /* ---------- Noticias ---------- */
