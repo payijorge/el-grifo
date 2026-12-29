@@ -515,7 +515,7 @@ const HACER = {
   rango: (v) => { ui.rango = v; pintar(); },
   noticias: (v) => { ui.noticias = v; pintar(); },
   btc() { e.ajustes.btc = e.ajustes.btc === 'EUR' ? 'USD' : 'EUR'; miradoBTC = 0; guardar(); pintarBTC(); enchufar(); bitcoin(); if (!claveDirecto) latido(); },
-  verhoy: () => { ui.orden = 'hoy'; location.hash = '#/cartera'; },
+  verorden: (v) => { ui.orden = v; location.hash = '#/cartera'; },
   visto: () => { e.novedades = []; cambio(); },
   refrescar: () => { avisar('Actualizando…', 1500); latido(true); },
   rangof: (v) => { ui.rangoF = v; pintar(); },

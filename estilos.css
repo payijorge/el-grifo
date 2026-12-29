@@ -41,12 +41,10 @@ small.sube, .sube { color: var(--sube); } small.baja, .baja { color: var(--baja)
 .centro { text-align: center; margin-top: 14px; } .enorme { font-size: 50px; line-height: 1.15; }
 
 /* Inicio */
-.heroe { margin: 4px -4px 0; padding: 18px 16px 14px; border-radius: 26px; background: radial-gradient(130% 90% at 50% 0, #5a1f24, #2c1518 58%, var(--t1)); } .heroe h1 { font-size: 16px; font-weight: 500; color: var(--agua2); }
+.heroe { margin-top: 12px; padding: 16px; border-radius: var(--r); background: radial-gradient(130% 90% at 50% 0, #5a1f24, #2c1518 58%, var(--t1)); } .heroe h1 { font-size: 16px; font-weight: 500; color: var(--agua2); }
 .grande { display: block; font-size: 58px; line-height: 1.1; margin-top: 2px; }
-.tres { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; margin-top: 10px; } .tres dt { font-size: 13px; color: var(--suave); } .tres dd { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; } .heroe dt { color: #dbb6b6; }
-.goteo { display: block; width: 100%; margin-top: 18px; overflow: visible; } .goteo text { font-size: 10.5px; fill: #dbb6b6; text-anchor: middle; } .g-linea, .g-tic { stroke: #8a4a4e; stroke-width: 1; fill: none; } .g-hilo { stroke: #6b383c; stroke-width: .8; }
+.tres { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; margin-top: 10px; } .tres dt { font-size: 13px; color: var(--suave); } .tres dd { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; } .heroe dt { color: #dbb6b6; } .heroe .tres { justify-content: start; gap: 36px; } a.linea { display: flex; }
 .g-cobrado path:last-child { fill: var(--agua); } .g-confirmado path:last-child { fill: var(--agua2); } .g-previsto path:last-child { fill: #552226; stroke: var(--agua); stroke-width: 1.3; }
-.entra .g { animation: cae .6s cubic-bezier(.3, 1.3, .6, 1) both; animation-delay: calc(var(--i) * 16ms); } @keyframes cae { from { transform: translateY(-34px); opacity: 0; } }
 .leyenda { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--suave); } .leyenda span { display: inline-flex; align-items: center; gap: 6px; } .leyenda i { width: 11px; height: 11px; border-radius: 3px; } .leyenda .b-marca { height: 2px; width: 14px; background: var(--tinta); }
 i.e-cobrado { background: var(--agua); } i.e-confirmado { background: var(--agua2); } i.e-previsto { background: var(--rayas); }
 .carril { display: flex; gap: 10px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 16px; } .carril::-webkit-scrollbar { display: none; } .carril > * { flex: none; scroll-snap-align: start; } .tarjeta > .carril { margin-top: 0; }

@@ -1,38 +1,7 @@
-// Dibujos hechos con código: las gotas del año y las barras de los meses.
+// Dibujos hechos con código: la gota, las barras de los meses y la evolución.
 import * as L from './logica.js';
 
 export const gota = (x, y, r) => { const f = (n) => n.toFixed(1); return `M${f(x)} ${f(y - 1.7 * r)}C${f(x + 0.5 * r)} ${f(y - 0.95 * r)} ${f(x + r)} ${f(y - 0.45 * r)} ${f(x + r)} ${f(y + 0.1 * r)}A${f(r)} ${f(r)} 0 1 1 ${f(x - r)} ${f(y + 0.1 * r)}C${f(x - r)} ${f(y - 0.45 * r)} ${f(x - 0.5 * r)} ${f(y - 0.95 * r)} ${f(x)} ${f(y - 1.7 * r)}Z`; };
-
-// Un año de cobros: cada gota es un pago, en su fecha y con su tamaño.
-export function goteo(e, lista, desde) {
-  const W = 343, m = 14, total = 366, por = new Map();
-  for (const p of lista) {
-    const v = L.importe(e, p);
-    if (v <= 0) continue;
-    const k = p.fecha + p.estado, g = por.get(k) ?? { fecha: p.fecha, estado: p.estado, v: 0 };
-    g.v += v; por.set(k, g);
-  }
-  const gs = [...por.values()], max = Math.max(1, ...gs.map((g) => g.v)), puestas = [];
-  for (const g of gs) { g.r = Math.max(2.6, Math.sqrt(g.v / max) * 17); g.x = m + (L.diasEntre(desde, g.fecha) / total) * (W - 2 * m); }
-  gs.sort((a, b) => b.r - a.r);
-  for (const g of gs) {
-    g.x = Math.max(g.r + 1, Math.min(W - g.r - 1, g.x));
-    let y = 12 + g.r * 1.9;
-    // Baja hasta encontrar hueco, para que ninguna tape a otra.
-    for (let i = 0; i < 80 && puestas.some((q) => Math.hypot(q.x - g.x, (q.y - y) * 0.82) < q.r + g.r + 2.5); i++) y += 2.5;
-    g.y = y; puestas.push(g);
-  }
-  const alto = Math.ceil(Math.max(70, ...puestas.map((g) => g.y + g.r + 4))), meses = [];
-  const lugar = (f) => m + (Math.min(total, Math.max(0, L.diasEntre(desde, f))) / total) * (W - 2 * m);
-  for (let i = 0; i < 13; i++) {
-    const f = L.sumarMeses(`${desde.slice(0, 7)}-01`, i), x = lugar(f), fin = lugar(L.sumarMeses(f, 1));
-    if (fin - x < 12) continue; // El primer mes y el último pueden quedar a medias: sin sitio, sin letra.
-    meses.push(`<path class="g-tic" d="M${x.toFixed(1)} 6v5"/><text x="${((x + fin) / 2).toFixed(1)}" y="0">${L.MES[Number(f.slice(5, 7)) - 1][0].toUpperCase()}</text>`);
-  }
-  puestas.sort((a, b) => a.x - b.x);
-  return `<svg class="goteo" viewBox="0 -9 ${W} ${alto + 9}" role="img" aria-label="${gs.length} días de cobro repartidos por el año">${meses.join('')}<path class="g-linea" d="M${m} 11H${W - m}"/>
-  <path class="g-hilo" d="${puestas.map((g) => `M${g.x.toFixed(1)} 11V${(g.y - 1.7 * g.r).toFixed(1)}`).join('')}"/>${puestas.map((g, i) => `<g class="g g-${g.estado}" style="--i:${i}"><path d="${gota(g.x, g.y, g.r)}"/></g>`).join('')}</svg>`;
-}
 
 export function barras(e, meses, elegido, texto, anterior) {
   const max = Math.max(1, ...meses.map((m) => Math.max(m.total, 0)), ...(anterior ?? []).map((m) => m.total)), pc = (v) => `${Math.max(0, (v / max) * 100).toFixed(2)}%`;
